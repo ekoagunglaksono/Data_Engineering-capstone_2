@@ -1,0 +1,6 @@
+*.bak
+*.json
+*.properties
+*.conf
+*.dat
+*.db

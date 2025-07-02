@@ -4,3 +4,5 @@
 *.conf
 *.dat
 *.db
+.env
+*.pyc

@@ -32,5 +32,23 @@ services:
       - db_data:/var/lib/postgresql/data
       - ./init_db:/docker-entrypoint-initdb.d
 
+  data_processor:
+    build:
+      context: . # Konteks build adalah direktori saat ini (root proyek)
+      dockerfile: Dockerfile # Nama file Dockerfile untuk layanan ini
+    container_name: ny_taxi_data_processor
+    environment: # Variabel lingkungan dari .env bisa langsung di-pass
+      DB_HOST: db # INI PENTING! host 'db' akan diresolusi di dalam jaringan Docker
+      DB_PORT: 5432
+      DB_NAME: posgrest
+      DB_USER: posgrest
+      DB_PASSWORD: posgrest
+    volumes:
+      # Mount kode Python Anda ke dalam kontainer
+      - .:/app
+    depends_on:
+      db:
+        condition: service_healthy 
+
 volumes:
   db_data:

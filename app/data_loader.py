@@ -72,6 +72,7 @@ class DataLoader:
             df = self.download_file(full_url, file_type='parquet')
             df.columns = [col.lower() for col in df.columns] 
             df['taxi_type'] = taxi_color 
+            df['type_of_data'] = 'taxi_trip'
             self.load_data_to_db(df, GENERIC_STAGING_TABLE_NAME, self.schema_staging, if_exists_strategy='replace')
             logging.info(f"Selesai memproses {file_name}. Data dimuat ke {GENERIC_STAGING_TABLE_NAME}.")
         except Exception as e:

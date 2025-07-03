@@ -4,6 +4,7 @@ from dotenv import load_dotenv
 import argparse
 from app.database_connector import DatabaseConnector
 from app.data_loader import DataLoader
+from app.data_transformer import DataTransformer
 
 logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(message)s')
 
@@ -14,6 +15,7 @@ class DataPipeline:
     def __init__(self, db_host, db_port, db_name, db_user, db_password):
         self.db_connector = DatabaseConnector(db_host, db_port, db_name, db_user, db_password)
         self.data_loader = DataLoader(self.db_connector)
+        self.data_transformer = DataTransformer(self.db_connector)
 
     def run_extraction_and_loading_single_file(self, file_type: str, taxi_color: str = None, year: int = None, month: int = None):
         logging.info(f"Memulai Ekstraksi & Pemuatan untuk file tunggal: {taxi_color or 'Zone'} {year}-{month} ({file_type})")
@@ -32,9 +34,17 @@ class DataPipeline:
             raise ValueError("Parameter input tidak lengkap atau tidak valid untuk pemrosesan file tunggal.")
         logging.info("Tahap Ekstraksi & Pemuatan file tunggal selesai.")
 
-    def run_transformation_single_file(self, table_name_staging: str):
-        logging.info(f"Memulai tahap Transformasi Data untuk {table_name_staging}...")
-        logging.info(f"Tahap Transformasi Data untuk {table_name_staging} selesai.")
+    def run_transformation_single_file(self, file_type: str):
+        logging.info(f"Memulai tahap Transformasi Data untuk {file_type}...")
+        try:
+            if file_type != 'taxi_zone_lookup':
+                 self.data_transformer.transform_staging_to_raw(file_type)
+            else:
+                 logging.info("Melewatkan transformasi data perjalanan karena ini adalah taxi_zone_lookup.")
+        except Exception as e:
+            logging.error(f"Gagal melakukan transformasi data: {e}")
+            raise
+        logging.info(f"Tahap Transformasi Data untuk {file_type} selesai.") 
 
     def run_normalization_single_file(self, table_name_raw: str):
         logging.info(f"Memulai tahap Normalisasi Data untuk {table_name_raw}...")
@@ -42,15 +52,22 @@ class DataPipeline:
 
     def run_pipeline_end_to_end(self, file_type: str, taxi_color: str = None, year: int = None, month: int = None):
         logging.info(f"Memulai pipeline END-TO-END untuk file: {taxi_color or 'Zone'} {year}-{month} ({file_type})")
-        if file_type == 'taxi_zone_lookup':
-            staging_table_name = "taxi_zone_lookup"
-        elif taxi_color and year and month:
-            staging_table_name = f"{taxi_color.replace('_taxi','')}_tripdata_{year}_{month:02d}"
-        else:
-            raise ValueError("Tidak dapat menentukan nama tabel staging. Parameter tidak lengkap.")
 
         self.run_extraction_and_loading_single_file(file_type, taxi_color, year, month)
+
+        self.run_transformation_single_file(file_type) 
+
+        raw_table_name_for_normalization = self.data_transformer.raw_trip_table_name
+        if file_type == 'taxi_zone_lookup':
+            raw_table_name_for_normalization = None 
+            logging.info("Melewatkan normalisasi data perjalanan untuk taxi_zone_lookup.")
+        if raw_table_name_for_normalization: 
+            self.run_normalization_single_file(raw_table_name_for_normalization) 
+
         
+            
+        self.run_normalization_single_file(raw_table_name_for_normalization) 
+
         logging.info(f"Pipeline END-TO-END untuk file {taxi_color or 'Zone'} {year}-{month} ({file_type}) selesai.")
 
 

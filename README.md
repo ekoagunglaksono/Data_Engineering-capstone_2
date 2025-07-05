@@ -1,120 +1,89 @@
-# Capstone Project Module 2
+# Capstone Project Module 2: NYC Taxi Data Engineering Pipeline
 
-Setelah menyelesaikan pembelajaran modul 2, siswa telah mempelajari materi-materi pembelajaran SQL, diantaranya:
+## Daftar Isi
+1.  [Pendahuluan](#1-pendahuluan)
+2.  [Fitur & Teknologi](#2-fitur--teknologi)
+3.  [Arsitektur Proyek](#3-arsitektur-proyek)
+4.  [Cara Menjalankan Pipeline Data](#4-cara-menjalankan-pipeline-data)
+5.  [Model Data Normalized (ER Diagram)](#5-model-data-normalized-er-diagram)
+6.  [Proses Normalisasi Data (Per Normal Form)](#6-proses-normalisasi-data-per-normal-form)
 
-- SQL Basic (DML, DDL, DQL)
-- SQL Filtering and Aggregation
-- SQL Joins and Subqueries
-- SQL Views and CTE
-- SQL Window Functions, Ranking and Filtering
+---
 
-selain itu, terdapat juga case study berkaitan dengan Database Normalization dan integrasi terhadap database systems.
+## 1. Pendahuluan
 
-## Capstone Overview
+Proyek Capstone Modul 2 ini adalah implementasi *pipeline* Data Engineering end-to-end yang berfokus pada ekstraksi, pemuatan, transformasi, dan normalisasi data perjalanan taksi New York City (NYC). Proyek ini dirancang untuk mengaplikasikan pengetahuan SQL, Relational Database Management System, dan prinsip-prinsip pengembangan perangkat lunak (OOP, modularitas) dalam skenario dunia nyata.
 
-Dengan capstone project ini, siswa akan mencoba menggunakan materi yang telah dipelajari untuk menyelesaikan problem real-world Data Engineering terkait Relational Database Management System dan SQL.
+Data yang digunakan adalah dataset perjalanan taksi Yellow dan Green dari NYC Taxi & Limousine Commission (TLC), serta data *lookup* zona taksi.
 
-Setiap siswa akan mengerjakan capstone ini menggunakan data source berikut
+## 2. Fitur & Teknologi
 
-## Data Sources
+* **Ekstraksi & Pemuatan Data:** Mengunduh file data Parquet/CSV dari URL dan memuatnya secara efisien ke database PostgreSQL.
+* **Transformasi Data (SQL Murni):** Pembersihan, standardisasi, dan konsolidasi data dari skema `staging` ke skema `raw` sepenuhnya menggunakan sintaks SQL yang dieksekusi dari Python.
+* **Normalisasi Data (SQL Murni):** Normalisasi data hingga Third Normal Form (3NF) dari skema `raw` (dan `staging` untuk lokasi) ke skema `normalized` menggunakan SQL yang dieksekusi dari Python, menghasilkan struktur Star Schema.
+* **Manajemen Database:** Menggunakan PostgreSQL sebagai database relasional.
+* **Orkestrasi & Kontainerisasi:** Seluruh *pipeline* dijalankan dalam lingkungan Docker menggunakan skrip Python (OOP).
+* **Reusability & Resilience:**
+    * Kode Python yang modular, berorientasi objek (OOP), dan parameterized.
+    * Setiap *run* memproses satu file secara *end-to-end* untuk memastikan idempotensi (menghindari duplikasi data).
+    * Penanganan error yang robust.
+* **Alat Bantu:**
+    * **Docker:** Untuk kontainerisasi PostgreSQL dan aplikasi Python.
+    * **Python:** Bahasa pemrograman utama untuk orkestrasi dan interaksi database.
+    * **SQL (PostgreSQL Dialect):** Untuk transformasi dan normalisasi data.
+    * **SQLAlchemy:** ORM Python untuk berinteraksi dengan database.
+    * **Pandas:** Untuk membaca file Parquet/CSV ke DataFrame sebelum loading awal.
+    * **CloudBeaver:** Database *browser* berbasis web untuk akses dan monitoring database.
 
-- [NY Taxi Trips](https://www.nyc.gov/site/tlc/about/tlc-trip-record-data.page)
+## 3. Arsitektur Proyek
 
-## Tasks & Deliverables
+Proyek ini mengikuti arsitektur ELT (Extract, Load, Transform) yang dikontainerisasi, di mana data dimuat ke *staging area* sebelum transformasi dan normalisasi.
 
-### Setup Database
+![Diagram Arsitektur](images/2.png)
 
-- Buat sebuah instance database postgreSQL menggunakan Docker.
-- Lakukan proses pembuatan schema secara otomatis.
-- Buat schema berikut:
-  - staging
-  - raw
-  - normalized
+## 4. Cara Menjalankan Pipeline Data
 
-### Data Extraction & Loading
+* **Bangun dan Jalankan Docker Compose:**
+    Perintah ini akan membuat dan menjalankan kontainer PostgreSQL serta kontainer aplikasi Python Anda. Kontainer PostgreSQL akan otomatis membuat skema `staging`, `raw`, dan `normalized` saat pertama kali dijalankan.
+    ```bash
+    docker compose up -d 
+    ```
+    `-d`: Menjalankan kontainer di latar belakang (detached mode).
 
-- Extract data dari sumber.
-- Load data yang sudah di extract secara efisien ke database.
-- Load ke schema staging.
-- Buatlah script python yang robust dgn error handling yang baik.
+    Skrip `main.py` dirancang untuk memproses satu file data *end-to-end* (Ekstraksi, Pemuatan, Transformasi, Normalisasi) per panggilan. Anda akan menjalankannya melalui kontainer Docker `data_processor`.
 
-### Data Transformation
+* **Sintaks Umum:**
+    ```bash
+    docker compose run --rm data_processor python app/main.py --type <taxi_type_or_lookup> --year <year> --month <month>
 
-- Menggunakan data yang sudah di schema staging, lakukan preprocessing seperti, data cleansing, standarisasi tanggal, null treatment dsb.
-- Proses transformasi ini di lakukan menggunakan SQL syntax, di dalam python script.
-- Hasil transformasi di simpan di schema raw.
-- Buatlah script python yang robust dgn error handling yang baik.
+    --rm: Menghapus kontainer setelah eksekusi selesai.
+    data_processor: Nama layanan kontainer aplikasi Python dari docker-compose.yaml.
+    python app/main.py: Menjalankan skrip Python utama.
+    --type: Jenis data (misal: yellow_taxi, green_taxi, taxi_zone_lookup).
+    --year: Tahun data (hanya untuk yellow_taxi dan green_taxi).
+    --month: Bulan data (hanya untuk yellow_taxi dan green_taxi).
 
-### Data Normalization
+## 5. Model Data Normalized (ER Diagram)
 
-- Lakukan normalisasi data (3NF) dengan memecah skema data table menjadi beberapa table.
-- Hasil normalisasi di simpan di schema normalized.
-- Proses ini di lakukan menggunakan SQL di dalam python script.
-- Buatlah script python yang robust dgn error handling yang baik.
+Data di skema normalized diatur dalam struktur Star Schema untuk optimalisasi analisis dan pelaporan. Tabel fact_trips adalah tabel fakta pusat, terhubung ke berbagai tabel dimensi yang menyimpan atribut deskriptif unik.
 
-### Reusability & Resilience
+![ER Diagram](images/1.png)
 
-- Python code dibuat parameterized, modular, dan implemen OOP.
-- Dockerize your python script.
-- 1x run hanya memproses 1 file end-to-end sampai normalized table.
-- Run untuk proses file berikutnya harus bisa melakukan normalisasi tanpa terjadi adanya duplikat data.
+## 6. Proses Normalisasi Data (Per Normal Form)
 
-### Version Control & Git
+Proses normalisasi bertujuan untuk mengurangi redundansi data dan meningkatkan integritas data. Berikut adalah tahapan normalisasi yang diterapkan pada data perjalanan taksi:
 
-- Kerjakan capstone ini sepenuhnya menggunakan Git
-- Commit history, step by step pengerjaan akan dimasukkan ke penilaian
+### 0. Kondisi Awal (Tabel Denormalisasi)
+Data awal di `raw.all_taxi_trips_raw` adalah tabel lebar yang mengandung banyak detail perjalanan dalam satu baris, dengan potensi redundansi untuk atribut yang bergantung pada ID tertentu (misalnya, deskripsi vendor, zona lokasi).
 
-### Documentation
+### 1. First Normal Form (1NF)
+* **Definisi:** Setiap kolom berisi nilai tunggal (atomik) dan tidak ada grup berulang. Setiap baris unik.
+* **Penerapan:** Data yang dimuat ke skema `raw` sudah memenuhi 1NF. Proses *parsing* file Parquet/CSV dan penanganan konsolidasi kolom `pickup_datetime`/`dropoff_datetime` memastikan atomisitas dan tidak adanya grup berulang.
 
-- Dokumentasikan proses flow menggunakan diagram arsitektur.
-- Dokumentasikan proses normalisasi data per NF nya.
-- Dokumentasikan ER Diagram data yang telah di normalisasi.
-- Dokumentasi dalam bentuk markdown seperti readme ini.
-- Penjelasan thought process di video explanation.
+### 2. Second Normal Form (2NF)
+* **Definisi:** Sudah dalam 1NF, dan semua atribut non-kunci sepenuhnya bergantung pada *seluruh* Primary Key.
+* **Penerapan:** Tabel `raw.all_taxi_trips_raw` memiliki Primary Key komposit yang besar. Atribut seperti `zone`, `borough` (yang bergantung hanya pada `location_id`), atau deskripsi `payment_type` (yang bergantung hanya pada `payment_type_id`) merupakan *partial dependency*. Untuk mengatasi ini, atribut-atribut ini dipindahkan ke tabel dimensi terpisah (`dim_location`, `dim_vendor`, `dim_payment_type`, `dim_rate_code`, `dim_date`, `dim_time`), di mana setiap atribut non-kunci di tabel dimensi tersebut sepenuhnya bergantung pada Primary Key tabel dimensi itu sendiri.
 
-## Grading
-
-| **Criteria**                      | **Point**   | **Description**                                                                                       |
-|------------------------------------|------------|-----------------------------------------------------------------------------------------------------|
-| **Video Explanation**               | 15         | Siswa dapat memberikan penjelasan yang detail dan terstruktur terkait submission nya, seperti tujuan, alur program, kegunaan spesifik blok kode, dsb                 |
-| **Data Extraction & Loading**         | 15         | Program dapat melakukan ekstraksi dan loading data ke database data dengan benar                    |
-| **Data Transformation**                      | 15         | Program dapat melakukan transformasi data menggunakan SQL dengan benar               |
-| **Data Normalization**         | 15        | Program dapat melakukan normalisasi data menggunakan SQL dengan benar                 |
-| **Reusability & Resilience**        | 15         | Solusi mengimplementasikan konsep OOP, modular & parameterized, dockerized, dan juga flow process yang benar dan idempotent.                              |
-| **Version Control**                   | 10         | Menggunakan Git selama proses development (commit history terisi)                                     |
-| **Completeness**                   | 15         | Semua deliverables diserahkan, dan semua tugas dikerjakan beserta dokumentasi.                                          |
-
-## Deadline
-
-Lama waktu pengerjaan Capstone Project Module 2 adalah 7 hari kerja. Pengerjaan akan terhitung sejak H+1 setelah pengumuman Guideline Project.
-
-Contoh:
-
-- Pengumuman Capstone Project tanggal 25 Juni 2025
-- Pengerjaan dimulai tanggal 26 Juni 2025
-- Waktu pengerjaan 7 hari kerja
-  - 26 Juni 2025 (1 hari kerja)
-  - 30 Juni 2025 - 4 Juli 2025 (5 hari kerja)
-  - 7 Juli 2025 (1 hari kerja)
-- Pengumpulan paling terakhir pada tanggal 7 Juli 2025 Jam 23:59:59
-
-## Submission Process
-
-- Ikuti struktur folder pada contoh, lalu lakukan di folder dengan nama masing-masing
-- Buat repo git menggunakan akun masing-masing (visibility repo boleh publik ataupun private, jika private, kirim invite ke <etchzel@gmail.com>)
-- Submit code ke github di akun masing-masing
-- Jika sudah final, silahkan buat merge request ke main branch
-- Video penjelasan di submit ke Drive/Dropbox/Cloud storage masing-masing siswa
-- Video penjelasan berdurasi maksimal 20 menit dan wajib mengaktifkan kamera depan atau webcam sehingga wajah siswa ada dalam rekaman video
-
-## Notes
-
-- Jika siswa mengumpulkan Capstone Project Module 2 melewati tenggat waktu yang sudah ditentukan, maka akan ada pengurangan poin untuk nilai akhir sebagai berikut:
-
-  - Telat 1 detik sampai 24 jam: nilai akhir dikurangi 10 poin
-  - Telat 24 jam sampai 72 jam: nilai akhir dikurangi 20 poin
-  - Telat lebih dari 72 jam: nilai akhir menjadi 0
-
-- Penggunaan LLM/AI dalam pengerjaan harus bijak, tidak boleh asal copy paste.
-
-- Segala bentuk plagiarisme tidak akan ditoleransi dan mutlak diberikan nilai 0.
+### 3. Third Normal Form (3NF)
+* **Definisi:** Sudah dalam 2NF, dan tidak ada *transitive dependency* (tidak ada atribut non-kunci yang bergantung pada atribut non-kunci lainnya).
+* **Penerapan:** Dengan pemisahan ke tabel-tabel dimensi, kami memastikan bahwa semua atribut non-kunci di setiap tabel dimensi secara langsung bergantung pada Primary Key tabel dimensi tersebut. Tabel `fact_trips` kemudian menyimpan metrik perjalanan dan Foreign Key ke tabel-tabel dimensi, memastikan bahwa semua metrik secara langsung bergantung pada kombinasi Foreign Key yang membentuk Primary Key tabel fakta. Ini secara efektif menghilangkan ketergantungan transitif.

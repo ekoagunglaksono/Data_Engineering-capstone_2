@@ -5,6 +5,7 @@ import argparse
 from app.database_connector import DatabaseConnector
 from app.data_loader import DataLoader
 from app.data_transformer import DataTransformer
+from app.data_normalizer import DataNormalizer
 
 logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(message)s')
 
@@ -16,6 +17,7 @@ class DataPipeline:
         self.db_connector = DatabaseConnector(db_host, db_port, db_name, db_user, db_password)
         self.data_loader = DataLoader(self.db_connector)
         self.data_transformer = DataTransformer(self.db_connector)
+        self.data_normalizer = DataNormalizer(self.db_connector)
 
     def run_extraction_and_loading_single_file(self, file_type: str, taxi_color: str = None, year: int = None, month: int = None):
         logging.info(f"Memulai Ekstraksi & Pemuatan untuk file tunggal: {taxi_color or 'Zone'} {year}-{month} ({file_type})")
@@ -46,9 +48,19 @@ class DataPipeline:
             raise
         logging.info(f"Tahap Transformasi Data untuk {file_type} selesai.") 
 
-    def run_normalization_single_file(self, table_name_raw: str):
-        logging.info(f"Memulai tahap Normalisasi Data untuk {table_name_raw}...")
-        logging.info(f"Tahap Normalisasi Data untuk {table_name_raw} selesai.")
+    def run_normalization_single_file(self, file_type: str, taxi_color: str = None):
+        logging.info(f"Memulai tahap Normalisasi Data untuk {file_type}...")
+        try:
+            if file_type == 'taxi_zone_lookup':
+                self.data_normalizer.normalize_data(is_zone_lookup=True)
+            elif taxi_color in ['yellow_taxi', 'green_taxi']:
+                self.data_normalizer.normalize_data(processed_file_taxi_type=taxi_color)
+            else:
+                logging.warning(f"Jenis data '{file_type}' tidak dikenal untuk normalisasi.")
+        except Exception as e:
+            logging.error(f"Gagal melakukan normalisasi data: {e}")
+            raise
+        logging.info(f"Tahap Normalisasi Data untuk {file_type} selesai.")
 
     def run_pipeline_end_to_end(self, file_type: str, taxi_color: str = None, year: int = None, month: int = None):
         logging.info(f"Memulai pipeline END-TO-END untuk file: {taxi_color or 'Zone'} {year}-{month} ({file_type})")
@@ -57,16 +69,7 @@ class DataPipeline:
 
         self.run_transformation_single_file(file_type) 
 
-        raw_table_name_for_normalization = self.data_transformer.raw_trip_table_name
-        if file_type == 'taxi_zone_lookup':
-            raw_table_name_for_normalization = None 
-            logging.info("Melewatkan normalisasi data perjalanan untuk taxi_zone_lookup.")
-        if raw_table_name_for_normalization: 
-            self.run_normalization_single_file(raw_table_name_for_normalization) 
-
-        
-            
-        self.run_normalization_single_file(raw_table_name_for_normalization) 
+        self.run_normalization_single_file(file_type, taxi_color)
 
         logging.info(f"Pipeline END-TO-END untuk file {taxi_color or 'Zone'} {year}-{month} ({file_type}) selesai.")
 
